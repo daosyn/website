@@ -3,27 +3,13 @@
     <div :style="{ width: cubeSize, height: cubeSize }">
       <div v-for="(row, y) in faceletMatrix" :key="y">
         <template v-for="(facelet, x) in row" :key="x">
-          <router-link
-            v-if="facelet.route"
-            v-slot="{ navigate }"
-            :to="facelet.route.path"
-            custom
-          >
-            <div
-              role="link"
-              :style="[faceletDimensions, facelet.isMoving]"
-              :class="facelet.classes"
-              @click="navigate"
-              @keypress.enter="navigate"
-            >
+          <router-link v-if="facelet.route" v-slot="{ navigate }" :to="facelet.route.path" custom>
+            <div role="link" :style="[faceletDimensions, facelet.isMoving]" :class="facelet.classes" @click="navigate"
+              @keypress.enter="navigate">
               {{ facelet.route.name }}
             </div>
           </router-link>
-          <div
-            v-else
-            :style="[faceletDimensions, facelet.isMoving]"
-            :class="facelet.classes"
-          />
+          <div v-else :style="[faceletDimensions, facelet.isMoving]" :class="facelet.classes" />
         </template>
       </div>
     </div>
@@ -93,7 +79,7 @@ export default {
         ? this.$refs.cube.clientHeight
         : this.$refs.cube.clientWidth) - 0.25;
       this.cubeSize = windowCalculation + "px";
-      this.size = windowCalculation / 6 - 0.001;
+      this.size = windowCalculation / 6 - 0.035;
       this.faceletDimensions = {
         width: this.size + "px",
         height: this.size + "px",
@@ -196,4 +182,3 @@ export default {
   background-color: yellow;
 }
 </style>
-

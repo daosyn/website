@@ -8,12 +8,12 @@ export const routes = [
     meta: { title: "daosyn.info" },
     component: home,
   },
-  {
-    path: "/about",
-    name: "_me",
-    meta: { title: "about me" },
-    component: () => import("../views/about.vue"),
-  },
+  //  {
+  //    path: "/about",
+  //    name: "_me",
+  //    meta: { title: "about me" },
+  //    component: () => import("../views/about.vue"),
+  //  },
   {
     path: "/youtube",
     name: "_yt",
