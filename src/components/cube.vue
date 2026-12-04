@@ -1,31 +1,35 @@
 <template>
   <div ref="cube">
-    <div :style="{ width: cubeSize, height: cubeSize }">
-      <div v-for="(row, y) in faceletMatrix" :key="y">
-        <template v-for="facelet in row" :key="facelet.id">
-          <router-link
-            v-if="facelet.route"
-            v-slot="{ href, navigate }"
-            :to="facelet.route.path"
-            custom
+    <div class="cube-board" :style="{ width: cubeSize, height: cubeSize }">
+      <template v-for="facelet in facelets" :key="facelet.id">
+        <router-link
+          v-if="facelet.route"
+          v-slot="{ href, navigate }"
+          :to="facelet.route.path"
+          custom
+        >
+          <a
+            :href="href"
+            :aria-label="facelet.route.meta?.title || facelet.route.name"
+            :style="faceletStyle(facelet)"
+            :class="[
+              facelet.classes,
+              { 'no-translate-transition': facelet.noTransition },
+            ]"
+            @click="navigate"
           >
-            <a
-              :href="href"
-              :aria-label="facelet.route.meta?.title || facelet.route.name"
-              :style="[faceletDimensions, facelet.isMoving]"
-              :class="facelet.classes"
-              @click="navigate"
-            >
-              {{ facelet.route.name }}
-            </a>
-          </router-link>
-          <div
-            v-else
-            :style="[faceletDimensions, facelet.isMoving]"
-            :class="facelet.classes"
-          />
-        </template>
-      </div>
+            {{ facelet.route.name }}
+          </a>
+        </router-link>
+        <div
+          v-else
+          :style="faceletStyle(facelet)"
+          :class="[
+            facelet.classes,
+            { 'no-translate-transition': facelet.noTransition },
+          ]"
+        />
+      </template>
     </div>
   </div>
 </template>
@@ -38,21 +42,24 @@ export default {
   data: () => ({
     MOVE_TIMER: 1000,
     TRANSFORM_TIMER: 250,
-    faceletMatrix: new Array(6).fill().map((_, y) =>
-      new Array(6).fill().map((__, x) => ({
-        id: y * 6 + x,
+    facelets: new Array(36).fill().map((_, idx) => {
+      const x = idx % 6;
+      const y = Math.floor(idx / 6);
+      return {
+        id: idx,
         x,
         y,
         classes: [`color-${y}`, "facelet"],
-        isMoving: { translate: "" },
+        translate: "",
+        noTransition: false,
         route: null,
-      }))
-    ),
+      };
+    }),
     randomMovementHandler: null,
     pendingTimeouts: new Set(),
-    faceletDimensions: null,
+    pendingRafs: new Set(),
     cubeSize: null,
-    size: null,
+    size: 0,
   }),
   mounted() {
     this.setRoutes();
@@ -64,6 +71,8 @@ export default {
     clearInterval(this.randomMovementHandler);
     this.pendingTimeouts.forEach((timeoutId) => clearTimeout(timeoutId));
     this.pendingTimeouts.clear();
+    this.pendingRafs.forEach((rafId) => cancelAnimationFrame(rafId));
+    this.pendingRafs.clear();
     window.removeEventListener("resize", this.setFaceletDimensions);
   },
   methods: {
@@ -71,14 +80,12 @@ export default {
     setRoutes() {
       const navigableRoutes = routes.filter((route) => Boolean(route.name));
       navigableRoutes.forEach((route) => {
-        let x = Math.floor(Math.random() * 6);
-        let y = Math.floor(Math.random() * 6);
-        while (this.faceletMatrix[y][x].route) {
-          x = Math.floor(Math.random() * 6);
-          y = Math.floor(Math.random() * 6);
+        let idx = Math.floor(Math.random() * 36);
+        while (this.facelets[idx].route) {
+          idx = Math.floor(Math.random() * 36);
         }
-        this.faceletMatrix[y][x].route = route;
-        this.faceletMatrix[y][x].classes.push("link");
+        this.facelets[idx].route = route;
+        this.facelets[idx].classes.push("link");
       });
     },
     setRandomMovement() {
@@ -100,10 +107,15 @@ export default {
           ? this.$refs.cube.clientHeight
           : this.$refs.cube.clientWidth) - 0.25;
       this.cubeSize = windowCalculation + "px";
-      this.size = windowCalculation / 6 - 0.035;
-      this.faceletDimensions = {
+      this.size = windowCalculation / 6;
+    },
+    faceletStyle(facelet) {
+      return {
         width: this.size + "px",
         height: this.size + "px",
+        left: facelet.x * this.size + "px",
+        top: facelet.y * this.size + "px",
+        translate: facelet.translate || undefined,
       };
     },
     scheduleStep(fn) {
@@ -113,26 +125,40 @@ export default {
       }, this.TRANSFORM_TIMER);
       this.pendingTimeouts.add(timeoutId);
     },
+    scheduleRaf(fn) {
+      const rafId = requestAnimationFrame(() => {
+        this.pendingRafs.delete(rafId);
+        fn();
+      });
+      this.pendingRafs.add(rafId);
+    },
+    resetWithoutTransition(targets, updateCoord) {
+      targets.forEach((facelet) => {
+        facelet.noTransition = true;
+        facelet.translate = "";
+        updateCoord(facelet);
+      });
+      // Wait one painted frame before re-enabling translate transitions so reset never animates backwards.
+      this.scheduleRaf(() => {
+        this.scheduleRaf(() => {
+          targets.forEach((facelet) => {
+            facelet.noTransition = false;
+          });
+        });
+      });
+    },
 
     // vertical movement
-    moveY(column, size) {
-      for (const facelet of this.faceletMatrix) {
-        facelet[column].isMoving.translate = `0 ${size / 4}px`;
-      }
+    moveY(column, delta) {
+      const targets = this.facelets.filter((facelet) => facelet.x === column);
+      targets.forEach((facelet) => {
+        facelet.translate = `0 ${delta / 4}px`;
+      });
       this.scheduleStep(() => {
-        const down = size > 0;
-        const lastIndex = this.faceletMatrix.length - 1;
-        let prev = this.faceletMatrix[down ? lastIndex : 0][column];
-        for (
-          let i = down ? 0 : lastIndex;
-          down ? i <= lastIndex : i >= 0;
-          down ? i++ : i--
-        ) {
-          let temp = this.faceletMatrix[i][column];
-          this.faceletMatrix[i][column] = prev;
-          this.faceletMatrix[i][column].isMoving.translate = "";
-          prev = temp;
-        }
+        const step = delta > 0 ? 1 : -1;
+        this.resetWithoutTransition(targets, (facelet) => {
+          facelet.y = (facelet.y + step + 6) % 6;
+        });
       });
     },
     moveUp(column) {
@@ -143,19 +169,16 @@ export default {
     },
 
     // horizontal movement
-    moveX(row, size) {
-      this.faceletMatrix[row].forEach((facelet) => {
-        facelet.isMoving.translate = `${size / 4}px 0`;
+    moveX(row, delta) {
+      const targets = this.facelets.filter((facelet) => facelet.y === row);
+      targets.forEach((facelet) => {
+        facelet.translate = `${delta / 4}px 0`;
       });
       this.scheduleStep(() => {
-        this.faceletMatrix[row].forEach((facelet) => {
-          facelet.isMoving.translate = "";
+        const step = delta > 0 ? 1 : -1;
+        this.resetWithoutTransition(targets, (facelet) => {
+          facelet.x = (facelet.x + step + 6) % 6;
         });
-        if (size > 0) {
-          this.faceletMatrix[row].unshift(this.faceletMatrix[row].pop());
-        } else {
-          this.faceletMatrix[row].push(this.faceletMatrix[row].shift());
-        }
       });
     },
     moveLeft(row) {
@@ -169,17 +192,24 @@ export default {
 </script>
 
 <style>
+.cube-board {
+  position: relative;
+}
+
 .facelet {
   box-sizing: border-box;
-  position: relative;
-  display: inline-block;
+  position: absolute;
   border: 5px solid black;
   font-size: 2vw;
   font-weight: bold;
   color: black;
   text-decoration: none;
-  vertical-align: bottom;
+  will-change: translate, transform;
   transition: translate 0.25s ease, transform 0.15s ease;
+}
+
+.no-translate-transition {
+  transition: transform 0.15s ease !important;
 }
 
 .link:hover,
