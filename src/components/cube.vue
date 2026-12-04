@@ -2,14 +2,28 @@
   <div ref="cube">
     <div :style="{ width: cubeSize, height: cubeSize }">
       <div v-for="(row, y) in faceletMatrix" :key="y">
-        <template v-for="(facelet, x) in row" :key="x">
-          <router-link v-if="facelet.route" v-slot="{ navigate }" :to="facelet.route.path" custom>
-            <div role="link" :style="[faceletDimensions, facelet.isMoving]" :class="facelet.classes" @click="navigate"
-              @keypress.enter="navigate">
+        <template v-for="facelet in row" :key="facelet.id">
+          <router-link
+            v-if="facelet.route"
+            v-slot="{ href, navigate }"
+            :to="facelet.route.path"
+            custom
+          >
+            <a
+              :href="href"
+              :aria-label="facelet.route.meta?.title || facelet.route.name"
+              :style="[faceletDimensions, facelet.isMoving]"
+              :class="facelet.classes"
+              @click="navigate"
+            >
               {{ facelet.route.name }}
-            </div>
+            </a>
           </router-link>
-          <div v-else :style="[faceletDimensions, facelet.isMoving]" :class="facelet.classes" />
+          <div
+            v-else
+            :style="[faceletDimensions, facelet.isMoving]"
+            :class="facelet.classes"
+          />
         </template>
       </div>
     </div>
@@ -25,15 +39,17 @@ export default {
     MOVE_TIMER: 1000,
     TRANSFORM_TIMER: 250,
     faceletMatrix: new Array(6).fill().map((_, y) =>
-      new Array(6).fill().map((_, x) => ({
+      new Array(6).fill().map((__, x) => ({
+        id: y * 6 + x,
         x,
         y,
         classes: [`color-${y}`, "facelet"],
-        isMoving: { transform: "" },
+        isMoving: { translate: "" },
         route: null,
       }))
     ),
     randomMovementHandler: null,
+    pendingTimeouts: new Set(),
     faceletDimensions: null,
     cubeSize: null,
     size: null,
@@ -46,20 +62,23 @@ export default {
   },
   unmounted() {
     clearInterval(this.randomMovementHandler);
+    this.pendingTimeouts.forEach((timeoutId) => clearTimeout(timeoutId));
+    this.pendingTimeouts.clear();
     window.removeEventListener("resize", this.setFaceletDimensions);
   },
   methods: {
     // initializers
     setRoutes() {
-      routes.forEach((route) => {
+      const navigableRoutes = routes.filter((route) => Boolean(route.name));
+      navigableRoutes.forEach((route) => {
         let x = Math.floor(Math.random() * 6);
         let y = Math.floor(Math.random() * 6);
-        while (this.faceletMatrix[x][y].route) {
+        while (this.faceletMatrix[y][x].route) {
           x = Math.floor(Math.random() * 6);
           y = Math.floor(Math.random() * 6);
         }
-        this.faceletMatrix[x][y].route = route;
-        this.faceletMatrix[x][y].classes.push("link");
+        this.faceletMatrix[y][x].route = route;
+        this.faceletMatrix[y][x].classes.push("link");
       });
     },
     setRandomMovement() {
@@ -75,9 +94,11 @@ export default {
       }, this.MOVE_TIMER);
     },
     setFaceletDimensions() {
-      const windowCalculation = (this.$refs.cube.clientWidth > this.$refs.cube.clientHeight
-        ? this.$refs.cube.clientHeight
-        : this.$refs.cube.clientWidth) - 0.25;
+      if (!this.$refs.cube) return;
+      const windowCalculation =
+        (this.$refs.cube.clientWidth > this.$refs.cube.clientHeight
+          ? this.$refs.cube.clientHeight
+          : this.$refs.cube.clientWidth) - 0.25;
       this.cubeSize = windowCalculation + "px";
       this.size = windowCalculation / 6 - 0.035;
       this.faceletDimensions = {
@@ -85,13 +106,20 @@ export default {
         height: this.size + "px",
       };
     },
+    scheduleStep(fn) {
+      const timeoutId = setTimeout(() => {
+        this.pendingTimeouts.delete(timeoutId);
+        fn();
+      }, this.TRANSFORM_TIMER);
+      this.pendingTimeouts.add(timeoutId);
+    },
 
     // vertical movement
     moveY(column, size) {
       for (const facelet of this.faceletMatrix) {
-        facelet[column].isMoving.transform = `translateY(${size / 4}px)`;
+        facelet[column].isMoving.translate = `0 ${size / 4}px`;
       }
-      setTimeout(() => {
+      this.scheduleStep(() => {
         const down = size > 0;
         const lastIndex = this.faceletMatrix.length - 1;
         let prev = this.faceletMatrix[down ? lastIndex : 0][column];
@@ -102,10 +130,10 @@ export default {
         ) {
           let temp = this.faceletMatrix[i][column];
           this.faceletMatrix[i][column] = prev;
-          this.faceletMatrix[i][column].isMoving.transform = "";
+          this.faceletMatrix[i][column].isMoving.translate = "";
           prev = temp;
         }
-      }, this.TRANSFORM_TIMER);
+      });
     },
     moveUp(column) {
       this.moveY(column, -this.size);
@@ -117,18 +145,18 @@ export default {
     // horizontal movement
     moveX(row, size) {
       this.faceletMatrix[row].forEach((facelet) => {
-        facelet.isMoving.transform = `translateX(${size / 4}px)`;
+        facelet.isMoving.translate = `${size / 4}px 0`;
       });
-      setTimeout(() => {
+      this.scheduleStep(() => {
         this.faceletMatrix[row].forEach((facelet) => {
-          facelet.isMoving.transform = "";
+          facelet.isMoving.translate = "";
         });
         if (size > 0) {
           this.faceletMatrix[row].unshift(this.faceletMatrix[row].pop());
         } else {
           this.faceletMatrix[row].push(this.faceletMatrix[row].shift());
         }
-      }, this.TRANSFORM_TIMER);
+      });
     },
     moveLeft(row) {
       this.moveX(row, -this.size);
@@ -141,11 +169,6 @@ export default {
 </script>
 
 <style>
-.link:hover {
-  cursor: pointer;
-  transform: rotate(15deg);
-}
-
 .facelet {
   box-sizing: border-box;
   position: relative;
@@ -156,6 +179,18 @@ export default {
   color: black;
   text-decoration: none;
   vertical-align: bottom;
+  transition: translate 0.25s ease, transform 0.15s ease;
+}
+
+.link:hover,
+.link:focus-visible {
+  cursor: pointer;
+  transform: rotate(15deg);
+}
+
+.link:focus-visible {
+  outline: 2px solid white;
+  outline-offset: -2px;
 }
 
 .color-0 {

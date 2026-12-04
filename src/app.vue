@@ -1,10 +1,18 @@
 <template>
   <div v-if="isLandscape" id="desktop-container">
     <cube id="cube-container" />
-    <router-view id="content-container" />
+    <div id="content-container">
+      <div id="content-frame">
+        <router-view />
+      </div>
+    </div>
   </div>
   <div v-else id="mobile-container">
-    <router-view id="content-container" />
+    <div id="content-container">
+      <div id="content-frame">
+        <router-view />
+      </div>
+    </div>
     <cube id="cube-container" />
   </div>
 </template>
@@ -16,14 +24,19 @@ export default {
   components: {
     cube,
   },
-  setup: () => {},
   data: () => ({
     isLandscape: window.innerWidth > window.innerHeight,
   }),
   mounted() {
-    window.addEventListener("resize", () => {
+    window.addEventListener("resize", this.handleResize);
+  },
+  unmounted() {
+    window.removeEventListener("resize", this.handleResize);
+  },
+  methods: {
+    handleResize() {
       this.isLandscape = window.innerWidth > window.innerHeight;
-    });
+    },
   },
 };
 </script>
@@ -58,15 +71,33 @@ body {
 
 #desktop-container {
   grid-template-columns: 50% 50%;
+  grid-template-rows: 100%;
 }
 
 #mobile-container {
+  grid-template-columns: 100%;
   grid-template-rows: 50% 50%;
 }
 
-#content-container {
+#content-container,
+#cube-container {
   margin: 1vw;
+  min-width: 0;
+  min-height: 0;
   position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+#content-container {
+  container-type: size;
+  overflow: hidden;
+}
+
+#content-frame {
+  width: 100cqmin;
+  height: 100cqmin;
   overflow-x: hidden;
   overflow-y: auto;
   display: flex;
@@ -75,11 +106,6 @@ body {
 }
 
 #cube-container {
-  margin: 1vw;
-  position: relative;
   overflow: hidden;
-  display: flex;
-  justify-content: center;
-  align-items: center;
 }
 </style>

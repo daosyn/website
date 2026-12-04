@@ -1,6 +1,6 @@
 <template>
-  <div ref="content">
-    <div class="photo-container" v-if="album">
+  <div ref="content" class="photos-view">
+    <div v-if="album && photos[album]" class="photo-container">
       <photo
         v-for="photo in photos[album]"
         :key="photo.photoId"
@@ -11,7 +11,7 @@
       />
     </div>
     <div v-else>
-      <h1>please select an album</h1>
+      <h1>{{ album ? "album not found — select an album" : "please select an album" }}</h1>
       <ul>
         <li><RouterLink to="/photos/bikes">bikes</RouterLink></li>
         <li><RouterLink to="/photos/current">current stuff</RouterLink></li>
@@ -28,7 +28,10 @@ export default {
     photo,
   },
   props: {
-    album: String,
+    album: {
+      type: String,
+      default: "",
+    },
   },
   data: () => ({
     // https://www.flickr.com/services/api/misc.urls.html
@@ -134,6 +137,7 @@ export default {
       ],
     },
     size: null,
+    resizeObserver: null,
   }),
   created() {
     for (let album in this.photos) {
@@ -142,13 +146,23 @@ export default {
   },
   mounted() {
     this.handleResize();
-    window.addEventListener("resize", this.handleResize);
+    if (typeof ResizeObserver !== "undefined" && this.$refs.content) {
+      this.resizeObserver = new ResizeObserver(this.handleResize);
+      this.resizeObserver.observe(this.$refs.content);
+    } else {
+      window.addEventListener("resize", this.handleResize);
+    }
   },
   unmounted() {
-    window.removeEventListener("resize", this.handleResize);
+    if (this.resizeObserver) {
+      this.resizeObserver.disconnect();
+    } else {
+      window.removeEventListener("resize", this.handleResize);
+    }
   },
   methods: {
     handleResize() {
+      if (!this.$refs.content) return;
       this.size =
         this.$refs.content.clientWidth > this.$refs.content.clientHeight
           ? this.$refs.content.clientHeight + "px"
@@ -165,6 +179,14 @@ export default {
 </script>
 
 <style scoped>
+.photos-view {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
 h1 {
   color: crimson;
   text-decoration: none;

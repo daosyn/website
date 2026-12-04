@@ -1,12 +1,10 @@
 <template>
-  <div>
-    <div>
-      <h1>// life often scrambles itself //</h1>
-      <h2>
-        {{ today }}
-      </h2>
-      <img src="/images/inmato.jpg" alt="inmato" />
-    </div>
+  <div class="home-view">
+    <h1>// life often scrambles itself //</h1>
+    <h2>
+      {{ today }}
+    </h2>
+    <img src="/images/inmato.jpg" alt="inmato" />
   </div>
 </template>
 
@@ -15,7 +13,7 @@ export default {
   data: () => ({
     months: [
       "january",
-      "febrary",
+      "february",
       "march",
       "april",
       "may",
@@ -40,6 +38,16 @@ export default {
 </script>
 
 <style scoped>
+.home-view {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+}
+
 h1 {
   color: crimson;
   text-decoration: none;
@@ -51,7 +59,10 @@ h2 {
 }
 
 img {
-  width: 69%;
-  object-fit: scale-down;
+  max-width: 69%;
+  max-height: 72%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
 }
 </style>
