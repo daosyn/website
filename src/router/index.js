@@ -8,24 +8,28 @@ export const routes = [
     meta: { title: "daosyn.info" },
     component: home,
   },
-  //  {
-  //    path: "/about",
-  //    name: "_me",
-  //    meta: { title: "about me" },
-  //    component: () => import("../views/about.vue"),
-  //  },
+  {
+    path: "/about",
+    name: "_me",
+    meta: { title: "about me" },
+    component: () => import("../views/about.vue"),
+  },
   {
     path: "/youtube",
     name: "_yt",
     meta: { title: "alex g covers" },
     component: () => import("../views/covers.vue"),
   },
-  // {
-  //   path: "/goodreads",
-  //   name: "_book",
-  //   meta: { title: "favorite books" },
-  //   component: () => import("../views/goodreads.vue"),
-  // },
+  {
+    path: "/literal",
+    name: "_book",
+    meta: { title: "currently reading" },
+    component: () => import("../views/literal.vue"),
+  },
+  {
+    path: "/goodreads",
+    redirect: "/literal",
+  },
   {
     path: "/mastodon",
     name: "_mstdn",
